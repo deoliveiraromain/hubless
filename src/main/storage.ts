@@ -234,6 +234,28 @@ export function saveCamera(key: string, c: SavedCamera) {
   writeFileSync(WEBCAMS, JSON.stringify(all, null, 1))
 }
 
+// Settings a keyboard can't report back (0x4522 key locks): what Hubless last set, per keyboard.
+const KEYBOARDS = join(CONFIG_DIR, 'keyboards.json')
+export function savedKeyboard(key: string): Record<string, number> | null {
+  try {
+    const v = (JSON.parse(readFileSync(KEYBOARDS, 'utf8')) as Record<string, Record<string, number>>)[key]
+    return v && typeof v === 'object' ? v : null
+  } catch {
+    return null
+  }
+}
+export function saveKeyboard(key: string, values: Record<string, number>) {
+  let all: Record<string, Record<string, number>> = {}
+  try {
+    all = JSON.parse(readFileSync(KEYBOARDS, 'utf8'))
+  } catch {
+    /* first time */
+  }
+  all[key] = values
+  mkdirSync(CONFIG_DIR, { recursive: true })
+  writeFileSync(KEYBOARDS, JSON.stringify(all, null, 1))
+}
+
 // Settings a headset can't report back (SteelSeries, HyperX): what Hubless last set, per headset.
 const HEADSETS = join(CONFIG_DIR, 'headsets.json')
 export function savedHeadset(key: string): Record<string, number | number[]> | null {

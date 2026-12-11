@@ -97,6 +97,8 @@ export class SimTransport implements Transport {
   voltageFlags = 0
   eq = [0, 2, 0, -3, 4]
   disabled = 0
+  /** 0x4522: HID usages switched off. */
+  disabledUsages = new Set<number>()
   bright = { on: 1, level: 60 }
   private write: { sector: number; data: number[] } | null = null
   private features: number[]
@@ -236,6 +238,17 @@ export class SimTransport implements Transport {
         }
         break
       }
+      case 0x4522:
+        if (fn === 0) return [0xff]
+        if (fn === 1) {
+          p.slice(0, 16).filter((u) => u).forEach((u) => this.disabledUsages.add(u))
+          return []
+        }
+        if (fn === 3) {
+          this.disabledUsages.clear()
+          return []
+        }
+        break
       case 0x4521:
         if (fn === 0) return [0x1f]
         if (fn === 1) return [this.disabled]

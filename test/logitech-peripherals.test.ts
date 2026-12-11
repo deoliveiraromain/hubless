@@ -88,10 +88,43 @@ describe('battery voltage (0x1001)', () => {
     const k = new LogiKeyboard(dev)
     await k.load()
     expect(k.state()).toMatchObject({ battery: 65, charging: false })
-    expect(k.state().settings.map((s) => s.key)).toEqual(['brightness'])
+    expect(k.state().settings.map((s) => s.key)).toEqual(['brightness', 'lockWin', 'lockCaps', 'lockMenu', 'lockInsert'])
     t.voltageFlags = 0x80
     await k.refresh()
     expect(k.state().charging).toBe(true)
     expect(await dev.battery()).toMatchObject({ percent: 65, status: 'Charging' })
+  })
+})
+
+describe('game mode by HID usage (0x4522, G915 TKL)', () => {
+  const memory = () => {
+    const saved = new Map<string, Record<string, number>>()
+    return { saved, store: { load: (k: string) => saved.get(k) ?? null, save: (k: string, v: Record<string, number>) => void saved.set(k, v) } }
+  }
+
+  it('offers the locks, sends them, and remembers them', async () => {
+    const { t, dev } = await open('g915tkl')
+    const { saved, store } = memory()
+    const k = new LogiKeyboard(dev, store)
+    await k.load()
+    expect(k.state().settings.map((s) => s.key)).toEqual(['brightness', 'lockWin', 'lockCaps', 'lockMenu', 'lockInsert'])
+    expect(t.disabledUsages.size).toBe(0)
+    await k.set('lockWin', 1)
+    await k.set('lockCaps', 1)
+    expect([...t.disabledUsages].sort((a, b) => a - b)).toEqual([0x39, 0xe3, 0xe7])
+    await k.set('lockWin', 0)
+    expect([...t.disabledUsages]).toEqual([0x39])
+    expect(saved.get(dev.serial)).toEqual({ lockWin: 0, lockCaps: 1, lockMenu: 0, lockInsert: 0 })
+  })
+
+  it('locks the keys again when the keyboard comes back', async () => {
+    const { t, dev } = await open('g915tkl')
+    const { store } = memory()
+    store.save(dev.serial, { lockWin: 1 })
+    t.disabledUsages.clear() // the keyboard forgot them (switched off)
+    const k = new LogiKeyboard(dev, store)
+    await k.load()
+    expect(k.state().settings.find((s) => s.key === 'lockWin')!.value).toBe(1)
+    expect([...t.disabledUsages].sort((a, b) => a - b)).toEqual([0xe3, 0xe7])
   })
 })
