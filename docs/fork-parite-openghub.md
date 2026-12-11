@@ -7,17 +7,16 @@
 
 Rien n'a été écrit dans les appareils pendant cette étude : toutes les lectures ci-dessous sont en lecture seule.
 
-## 1. État des branches
+## 1. Ce que changent les branches
 
-| Branche | Part de | Contenu |
-|---|---|---|
-| `feat/onboard-format-7` | `b716f07` (Hubless 0.23.0) | Souris Superlight 2 : profils internes au format 7 (DPI, cadence, boutons, profils, sauvegardes) |
-| `feat/battery-voltage` | `b716f07` | Batterie lue via `0x1001` (G915 TKL et anciennes souris G) |
-| `local/build` | `b716f07` | Les deux branches combinées, base de l'AppImage `0.23.0-fork.1` |
+- **`feat/onboard-format-7`** : Hubless refusait le format de mémoire 7 de la Superlight 2, donc la souris n'avait que la page
+  « Device settings ». Il sait maintenant le lire et l'écrire (disposition du format 8, sans HITS) : les pages DPI, cadence, boutons et
+  profils sont débloquées. Pas de nouvelle fonction : ce sont celles de Hubless, rendues disponibles pour ce modèle.
+- **`feat/battery-voltage`** : Hubless lit en plus la batterie via `0x1001`. Résultat : la batterie du G915 TKL s'affiche, et celle des
+  anciennes souris G qui utilisent cette fonction aussi.
+- **`local/build`** : ces branches réunies, plus ce document. C'est la base de l'AppImage du fork.
 
-Les deux branches de fonctionnalités sont indépendantes : elles partent toutes les deux de `b716f07`. Dans `local/build`, la première fusion
-(`feat/onboard-format-7`) s'est faite en avance rapide (fast-forward), sans commit de fusion. Seule la seconde a créé un commit de fusion,
-`fc5b0ae`. Les deux sont donc bien incluses.
+Chaque branche part de `b716f07` (Hubless 0.23.0) et peut devenir sa propre pull request.
 
 ## 2. Ce que les appareils annoncent (HID++ 2.0)
 
