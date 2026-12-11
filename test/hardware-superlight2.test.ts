@@ -93,6 +93,20 @@ describe.runIf(run)('real PRO X SUPERLIGHT 2', () => {
     expect(toHex(stored.subarray(0x26, 0x2c))).toBe('ffffffffffff')
   }, 60000)
 
+  it('writes the polling rate', async () => {
+    for (const hz of [500, 1000]) {
+      await edit((p) => (p.rateHz = hz))
+      expect(decode(s.activeSector, await s.dev.readSector(s.activeSector), 7).rateHz).toBe(hz)
+    }
+  }, 60000)
+
+  it('remaps a button', async () => {
+    await edit((p) => (p.buttons[3] = '80020106')) // Back -> Ctrl+C
+    const stored = decode(s.activeSector, await s.dev.readSector(s.activeSector), 7)
+    expect(stored.buttons[3]).toBe('80020106')
+    expect(stored.buttons.slice(0, 3)).toEqual(s.profiles[s.slotOf(s.activeSector)].buttons.slice(0, 3))
+  }, 60000)
+
   it('keeps the live stage valid when stages are switched off', async () => {
     await edit((p) => {
       for (const i of [0, 1, 3, 4]) p.stages[i] = { x: 0, y: 0, lod: 2 }
