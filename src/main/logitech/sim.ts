@@ -1,5 +1,6 @@
 // A simulated PRO X2 SUPERSTRIKE for demo mode and tests: answers HID++ like the real one,
 // including the firmware's DPI-stage rule (only leading switched-on stages count).
+import { isExtendedFormat } from '@shared/onboard'
 import { HidppError, Offline, type Transport } from './hidpp'
 import { withCrc } from './profile'
 
@@ -18,9 +19,30 @@ export const FACTORY = Uint8Array.from(
   )
 )
 
+// Factory profile (format 7) as read from a real PRO X SUPERLIGHT 2 (ROM sector 0x0101, which stores no CRC):
+// the SUPERSTRIKE layout with the HITS bytes left at 0xFF.
+export const SUPERLIGHT2_FACTORY = withCrc(
+  Uint8Array.from(
+    Buffer.from(
+      '030300002003200302b004b0040240064006026009600902800c800c02000000' +
+        '00ff00ffffffffffffffffff3c002c0180010001800100028001000480010008' +
+        '80010010ffffffffffffffffffffffffffffffffffffffffffffffffffffffff' +
+        'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff' +
+        'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff' +
+        'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff' +
+        'ffffffffffffffffffffffffffffffff0300000000001f400000000300000000' +
+        '001f400000000300000000001f403200000300000000001f4032000003ffff',
+      'hex'
+    )
+  )
+)
+
 const SUPERSTRIKE_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1d4b, 0x0020, 0x1004, 0x2250, 0x2251, 0x2202, 0x8090,
   0x80e0, 0x1b0c, 0x8061, 0x8100, 0x8110]
 // A G733-style headset and a G915-style keyboard (the keyboard also has onboard memory, like the real one).
+// The PRO X SUPERLIGHT 2's mouse features: the SUPERSTRIKE's without HITS (0x1B0C).
+const SUPERLIGHT2_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1d4b, 0x0020, 0x1004, 0x2250, 0x2251, 0x2202, 0x8090,
+  0x80e0, 0x8061, 0x8100, 0x8110]
 const G733_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1f20, 0x8300, 0x8310, 0x8070]
 const G915_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1004, 0x4521, 0x8040, 0x8071, 0x8100]
 const G502_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1d4b, 0x0020, 0x1b04, 0x2201, 0x8060, 0x8070, 0x8100]
@@ -46,7 +68,7 @@ export const DPI_WORDS = [100, 0xe001, 200, 0xe002, 500, 0xe005, 1000, 0xe00a, 2
   0xe064, 20000, 0xe07d, 32000, 0xe0c8, 44000, 0]
 
 const leadingStages = (s: Uint8Array, fmt: number) => {
-  const at = (n: number) => (fmt === 8 ? 4 + 5 * n : 3 + 2 * n)
+  const at = (n: number) => (isExtendedFormat(fmt) ? 4 + 5 * n : 3 + 2 * n)
   let n = 0
   while (n < 5 && (s[at(n)] | s[at(n) + 1])) n++
   return n
@@ -75,10 +97,13 @@ export class SimTransport implements Transport {
   private features: number[]
   private fmt: number
 
-  constructor(public model: 'superstrike' | 'g502' | 'g733' | 'g915' = 'superstrike') {
-    this.features = { superstrike: SUPERSTRIKE_FEATURES, g502: G502_FEATURES, g733: G733_FEATURES, g915: G915_FEATURES }[model]
-    this.fmt = model === 'g502' ? 2 : 8
-    const factory = model === 'g502' ? g502Profile() : FACTORY
+  constructor(public model: 'superstrike' | 'superlight2' | 'g502' | 'g733' | 'g915' = 'superstrike') {
+    this.features = {
+      superstrike: SUPERSTRIKE_FEATURES, superlight2: SUPERLIGHT2_FEATURES,
+      g502: G502_FEATURES, g733: G733_FEATURES, g915: G915_FEATURES
+    }[model]
+    this.fmt = model === 'g502' ? 2 : model === 'superlight2' ? 7 : 8
+    const factory = model === 'g502' ? g502Profile() : model === 'superlight2' ? SUPERLIGHT2_FACTORY : FACTORY
     const ctl = new Uint8Array(255).fill(0xff)
     ctl.set([0, 1, 1, 0xff, 0, 2, 0, 0xff, 0, 3, 0, 0xff, 0, 4, 0, 0xff, 0, 5, 0, 0xff])
     this.sectors.set(0, withCrc(ctl))
@@ -90,7 +115,7 @@ export class SimTransport implements Transport {
 
   /** Default stage byte of a profile. */
   private defaultOf(p: Uint8Array) {
-    return this.fmt === 8 ? p[2] : p[1]
+    return isExtendedFormat(this.fmt) ? p[2] : p[1]
   }
 
   close() {}
@@ -100,6 +125,7 @@ export class SimTransport implements Transport {
   }
 
   async pairedDevices() {
+    if (this.model === 'superlight2') return [{ slot: 1, wpid: 0x40a9, name: 'PRO X 2', serial: 'DE400002' }]
     return this.model !== 'superstrike' ? [] : [{ slot: 1, wpid: 0x40bd, name: 'X2 SUPERSTRIKE', serial: 'DE400001' }]
   }
 
@@ -126,10 +152,10 @@ export class SimTransport implements Transport {
         if (fn === 1) return [0, ...Buffer.from('MPM'), 0x42, 0x00, 0x00, 0x11]
         break
       case 0x0005: {
-        const name = Buffer.from({ g502: 'G502 HERO Gaming Mouse', superstrike: 'PRO X2 SUPERSTRIKE', g733: 'G733 Gaming Headset', g915: 'G915 TKL LIGHTSPEED Wireless RGB Mechanical Gaming Keyboard' }[this.model])
+        const name = Buffer.from({ g502: 'G502 HERO Gaming Mouse', superstrike: 'PRO X2 SUPERSTRIKE', superlight2: 'PRO X 2', g733: 'G733 Gaming Headset', g915: 'G915 TKL LIGHTSPEED Wireless RGB Mechanical Gaming Keyboard' }[this.model])
         if (fn === 0) return [name.length]
         if (fn === 1) return [...name.subarray(p[0], p[0] + 16)]
-        if (fn === 2) return [{ g733: 8, g915: 0, g502: 3, superstrike: 3 }[this.model]]
+        if (fn === 2) return [{ g733: 8, g915: 0, g502: 3, superstrike: 3, superlight2: 3 }[this.model]]
         break
       }
       case 0x1004:
@@ -226,7 +252,9 @@ export class SimTransport implements Transport {
   private onboard(fn: number, p: number[]): number[] | null {
     switch (fn) {
       case 0:
-        return this.fmt === 8 ? [1, 8, 1, 5, 1, 5, 0x10, 0, 0xff, 0x0a, 4] : [1, 2, 1, 5, 1, 11, 0x10, 0, 0xff, 0x0a, 4]
+        return isExtendedFormat(this.fmt)
+          ? [1, this.fmt, 1, 5, 1, 5, 0x10, 0, 0xff, 0x0a, 4]
+          : [1, 2, 1, 5, 1, 11, 0x10, 0, 0xff, 0x0a, 4]
       case 1:
         this.mode = p[0]
         return []

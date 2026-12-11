@@ -1,4 +1,5 @@
 // Everything the app knows about one Logitech mouse, and the safe ways to change it.
+import { EDITABLE_FORMATS, isExtendedFormat } from '@shared/onboard'
 import type { Battery, DpiGridData, Hits, LightZone, MouseState, ProfileData } from '@shared/types'
 import * as storage from '../storage'
 import { F, type LogitechDevice } from './device'
@@ -25,7 +26,7 @@ export class LogitechSession {
   constructor(public dev: LogitechDevice) {}
 
   get editable() {
-    return !!this.dev.onboard && [1, 2, 3, 4, 5, 6, 8].includes(this.dev.onboard.fmt)
+    return !!this.dev.onboard && EDITABLE_FORMATS.includes(this.dev.onboard.fmt)
   }
 
   /** Backups are filed under this key. */
@@ -46,7 +47,7 @@ export class LogitechSession {
     if (d.isSuperstrike) this.hitsCaps = await d.hitsCaps()
     if (!this.editable) return
     this.zones = []
-    if (d.onboard!.fmt !== 8 && d.onboard!.sectorSize >= LIGHT_SECTOR_MIN) {
+    if (!isExtendedFormat(d.onboard!.fmt) && d.onboard!.sectorSize >= LIGHT_SECTOR_MIN) {
       const locs = (await d.lightZones()).slice(0, LEDS.length)
       this.zones = locs.map((loc, i) => logitechZone(ZONE_NAMES[loc] ?? (locs.length === 1 ? 'Lights' : `Zone ${i + 1}`)))
     }

@@ -1,5 +1,7 @@
-// Onboard profile sectors. Format 8 (PRO X2/X3 SUPERSTRIKE) is verified byte-for-byte on a PRO X2;
-// formats 1-6 use the common G-series layout. Encoding patches the original bytes so unknown fields survive.
+// Onboard profile sectors. Format 8 (PRO X2/X3 SUPERSTRIKE) is verified byte-for-byte on a PRO X2, format 7
+// (PRO X SUPERLIGHT 2) uses the same layout without the HITS triggers; formats 1-6 use the common G-series layout.
+// Encoding patches the original bytes so unknown fields survive.
+import { isExtendedFormat } from '@shared/onboard'
 import type { Hits, ProfileData, Stage } from '@shared/types'
 import { ALT_LEDS, LEDS, LED_SIZE, LIGHT_SECTOR_MIN, decodeLed, encodeLed } from './lighting'
 
@@ -66,7 +68,7 @@ const indexFromHz = (hz: number) => Math.max(0, Math.min(6, Math.floor(Math.log2
 export function decode(sector: number, raw: Uint8Array, fmt: number, isEnabled = true): ProfileData {
   const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength)
   const act = (off: number) => toHex(raw.subarray(off, off + 4))
-  if (fmt === 8) {
+  if (isExtendedFormat(fmt)) {
     return {
       sector, fmt, enabled: isEnabled, raw: toHex(raw),
       rateHz: hzFromIndex(raw[0]), rateWiredHz: hzFromIndex(raw[1]),
@@ -75,7 +77,8 @@ export function decode(sector: number, raw: Uint8Array, fmt: number, isEnabled =
         x: dv.getUint16(4 + 5 * i, true), y: dv.getUint16(6 + 5 * i, true), lod: raw[8 + 5 * i]
       })),
       angleSnap: raw[0x22] === 1,
-      hits: [hitsFromWire(raw.subarray(0x26, 0x29)), hitsFromWire(raw.subarray(0x29, 0x2c))],
+      // Only format 8 has HITS triggers; format 7 leaves those bytes at 0xFF, and they must stay that way.
+      hits: fmt === 8 ? [hitsFromWire(raw.subarray(0x26, 0x29)), hitsFromWire(raw.subarray(0x29, 0x2c))] : null,
       sleepS: dv.getUint16(0x2c, true), offS: dv.getUint16(0x2e, true),
       buttons: Array.from({ length: 16 }, (_, i) => act(0x30 + 4 * i)),
       shiftButtons: Array.from({ length: 12 }, (_, i) => act(0x70 + 4 * i)),
@@ -102,7 +105,7 @@ export function encode(profile: ProfileData): Uint8Array {
   const b = fromHex(p.raw)
   const dv = new DataView(b.buffer)
   const put = (off: number, hex: string) => b.set(fromHex(hex), off)
-  if (p.fmt === 8) {
+  if (isExtendedFormat(p.fmt)) {
     b[0] = indexFromHz(p.rateHz)
     if (p.rateWiredHz) b[1] = indexFromHz(Math.min(p.rateWiredHz, 1000))
     b[2] = p.defaultStage
@@ -113,7 +116,7 @@ export function encode(profile: ProfileData): Uint8Array {
       b[8 + 5 * i] = s.lod
     })
     b[0x22] = +p.angleSnap
-    if (p.hits) b.set([...hitsToWire(p.hits[0]), ...hitsToWire(p.hits[1])], 0x26)
+    if (p.hits && p.fmt === 8) b.set([...hitsToWire(p.hits[0]), ...hitsToWire(p.hits[1])], 0x26)
     if (p.sleepS != null) dv.setUint16(0x2c, p.sleepS, true)
     if (p.offS != null) dv.setUint16(0x2e, p.offS, true)
     p.buttons.slice(0, 16).forEach((a, i) => put(0x30 + 4 * i, a))

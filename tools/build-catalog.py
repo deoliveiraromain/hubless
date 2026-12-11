@@ -46,6 +46,7 @@ for e in raw['ratbag']:
 
 # Verified on hardware by Hubless, or from other sources.
 add('Logitech', 'PRO X2 SUPERSTRIKE', 0x046d, 0x40bd, 'wireless', 'logitech-hidpp20', 44000, source='hubless', verified=True)
+add('Logitech', 'PRO X SUPERLIGHT 2', 0x046d, 0x40a9, 'wireless', 'logitech-hidpp20', 44000, source='hubless', verified=True)
 add('Endgame Gear', 'OP1 8k', 0x3367, 0x1964, 'wired', 'endgame', 26000, source='hubless', verified=True)
 add('Endgame Gear', 'OP1 8k v2', 0x3367, 0x1978, 'wired', 'endgame-v2', 26000, source='egctl')
 add('WLmouse', 'Ying', 0x36a7, 0xa875, 'wired', 'wlmouse', 30000, source='hubless', verified=True)

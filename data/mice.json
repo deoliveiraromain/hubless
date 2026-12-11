@@ -2338,6 +2338,23 @@
   },
   {
    "vendor": "Logitech",
+   "name": "PRO X SUPERLIGHT 2",
+   "kind": "mouse",
+   "protocol": "logitech-hidpp20",
+   "maxDpi": 44000,
+   "ids": [
+    {
+     "vid": 1133,
+     "pid": 16553,
+     "connection": "wireless"
+    }
+   ],
+   "popular": false,
+   "verified": true,
+   "source": "hubless"
+  },
+  {
+   "vendor": "Logitech",
    "name": "T650",
    "kind": "mouse",
    "protocol": "logitech-hidpp20",

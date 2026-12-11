@@ -3,6 +3,7 @@ import { ChevronDown, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { ProfileData, Stage } from '@shared/types'
 import { gridBounds, snapDpi } from '@shared/actions'
+import { isExtendedFormat } from '@shared/onboard'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -248,7 +249,7 @@ export function Sensor({ mouse }: { mouse: MouseCtl }) {
                   <Pick value={String(draft.shiftStage)} items={stages.map((s, i) => [String(i), fmt(s.x)])} onChange={(v) => update((d) => (d.shiftStage = Number(v)))} />
                 </Row>
               )}
-              {draft.fmt === 8 && (
+              {isExtendedFormat(draft.fmt) && (
                 <Row label="Lift-off distance">
                   <Pick
                     value={String(Math.max(1, Math.min(3, draft.stages[0].lod)))}

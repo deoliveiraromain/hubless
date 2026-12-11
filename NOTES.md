@@ -20,6 +20,12 @@ Superstrike tools and acts as a "G HUB for Linux". Name is a placeholder.
 0x30 buttons 16×4, 0x70 shift buttons, 0xA0 name UTF-16LE, 0xD0.. unknown (keep), last 2 = CRC-16/CCITT-FALSE BE.
 Formats 1–5 (older G mice): Solaar generic layout (rate in ms, DPI words at 3, buttons 32, name 160).
 
+## Profile format 7 (PRO X SUPERLIGHT 2, wpid 0x40A9, checked on hardware)
+Onboard info `01 07 01 05 01 05 10 00 ff 0a 04`: 5 profiles, 5 buttons, 255-byte sectors. Same layout as format 8;
+the HITS bytes 0x26–0x2B stay 0xFF (no 0x1B0C) and are never written. Factory ROM sector 0x0101 stores no CRC (ff ff).
+DPI grid (0x2202 fn2) 100–44,000. Features as format 8 minus 0x1B0C. Found in host mode (0x8100 mode 2), left by
+another tool; Hubless switches it back to onboard on load. Hardware test: test/hardware-superlight2.test.ts.
+
 ## HITS 0x1B0C
 fn0 caps `00 03 28 14 14 01` (act max 10, rt max 5, hap max 5); fn2 get [btn]; fn1 set [btn act rt hap].
 Live now: L/R = `14 08 0c` → act 5, RT level 2, **bit0=0**, haptics 3.

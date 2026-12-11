@@ -1,6 +1,7 @@
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, session, shell } from 'electron'
+import { isExtendedFormat } from '@shared/onboard'
 import type { FirmwareComponent, FirmwareInfo, Hits, HublessApi, ProfileData } from '@shared/types'
 import { DeviceManager } from './manager'
 import { TrayController, loadSettings, saveSettings } from './tray'
@@ -217,7 +218,7 @@ const api: Omit<HublessApi, 'onChange' | 'onButtons' | 'onDepth' | 'onUpdate' | 
         raw = s.factory
       } else if ('fromSector' in source) {
         raw = Uint8Array.from(s.rawOf(source.fromSector))
-        if (s.dev.onboard!.fmt === 8) raw.set(s.rawOf(sector).subarray(0xa0, 0xd0), 0xa0) // keep the name
+        if (isExtendedFormat(s.dev.onboard!.fmt)) raw.set(s.rawOf(sector).subarray(0xa0, 0xd0), 0xa0) // keep the name
       } else raw = fromHex(source.raw)
       await s.replaceSector(sector, raw)
       return s.state()

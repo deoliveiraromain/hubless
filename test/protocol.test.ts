@@ -6,7 +6,7 @@ import { Action, describeAction, hitsCode, parseHitsCode, snapDpi } from '@share
 
 process.env.XDG_DATA_HOME = mkdtempSync(join(tmpdir(), 'hubless-test-'))
 const { decode, encode, crcOk, toHex } = await import('../src/main/logitech/profile')
-const { FACTORY, SimTransport } = await import('../src/main/logitech/sim')
+const { FACTORY, SUPERLIGHT2_FACTORY, SimTransport } = await import('../src/main/logitech/sim')
 const { LogitechDevice } = await import('../src/main/logitech/device')
 const { LogitechSession } = await import('../src/main/logitech/session')
 
@@ -49,6 +49,61 @@ describe('format 8 profile codec', () => {
   })
 })
 
+describe('format 7 profile codec (PRO X SUPERLIGHT 2)', () => {
+  // Profile sector 1 as read from a real PRO X SUPERLIGHT 2 (factory profile, start stage set to 3200 by G HUB).
+  const REAL = Uint8Array.from(
+    Buffer.from(
+      '030304002003200302b004b0040240064006026009600902800c800c02000000' +
+        '00ff00ffffffffffffffffff3c002c0180010001800100028001000480010008' +
+        '80010010ffffffffffffffffffffffffffffffffffffffffffffffffffffffff' +
+        'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff' +
+        'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff' +
+        'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff' +
+        'ffffffffffffffffffffffffffffffff0300000000001f400000000300000000' +
+        '001f400000000300000000001f403200000300000000001f40320000037069',
+      'hex'
+    )
+  )
+
+  it('decodes a real sector with the SUPERSTRIKE layout and round-trips byte for byte', () => {
+    const p = decode(1, REAL, 7)
+    expect(crcOk(REAL)).toBe(true)
+    expect(toHex(encode(p))).toBe(toHex(REAL))
+    expect(p.stages).toEqual([800, 1200, 1600, 2400, 3200].map((x) => ({ x, y: x, lod: 2 })))
+    expect([p.defaultStage, p.shiftStage]).toEqual([4, 0])
+    expect([p.rateHz, p.rateWiredHz]).toEqual([1000, 1000])
+    expect([p.sleepS, p.offS]).toEqual([60, 300])
+    expect(p.buttons.slice(0, 5).map(describeAction)).toEqual(['Left click', 'Right click', 'Middle click', 'Back', 'Forward'])
+    expect(p.hits).toBeNull()
+    expect(p.name).toBe('')
+  })
+
+  it('changes only the DPI bytes and the CRC, and leaves the unused HITS bytes alone', () => {
+    const p = decode(1, REAL, 7)
+    p.stages[1] = { x: 1000, y: 1000, lod: 2 }
+    const raw = encode(p)
+    const changed = [...raw.keys()].filter((i) => raw[i] !== REAL[i])
+    expect(changed.filter((i) => i < 0xfd)).toEqual([0x09, 0x0a, 0x0b, 0x0c])
+    expect(toHex(raw.subarray(0x26, 0x2c))).toBe('ffffffffffff')
+    expect(crcOk(raw)).toBe(true)
+    expect(decode(1, raw, 7).stages[1].x).toBe(1000)
+  })
+
+  it('never writes HITS into a format 7 profile, even if asked to', () => {
+    const h = { actuation: 3, rtLevel: 2, rtOn: true, haptics: 4 }
+    const p = { ...decode(1, REAL, 7), hits: [h, h] }
+    expect(toHex(encode(p).subarray(0x26, 0x2c))).toBe('ffffffffffff')
+  })
+
+  it('round-trips the factory profile read from the ROM', () => {
+    expect(toHex(encode(decode(1, SUPERLIGHT2_FACTORY, 7)))).toBe(toHex(SUPERLIGHT2_FACTORY))
+    // The ROM copy differs from the real sector 1 only by its start stage (0 instead of 4) and the CRC.
+    const expected = Uint8Array.from(REAL.subarray(0, 0xfd))
+    expected[2] = 0
+    expect(toHex(SUPERLIGHT2_FACTORY.subarray(0, 0xfd))).toBe(toHex(expected))
+  })
+})
+
 describe('HITS', () => {
   it('matches the G HUB code format', () => {
     const [l, r] = parseHitsCode('MDAwNDA1MDMwNTEwMDQwMw==')
@@ -81,6 +136,27 @@ describe('session on the simulated mouse', () => {
     await s.saveProfile(p)
     expect(decode(1, await s.dev.readSector(1), 8).stages[0].x).toBe(1600)
     expect(await s.dev.hitsGet(0)).toEqual({ actuation: 2, rtLevel: 1, rtOn: true, haptics: 0 })
+  })
+
+  it('edits a format 7 mouse (PRO X SUPERLIGHT 2): DPI saved and live, no triggers, no lighting', async () => {
+    const t = new SimTransport('superlight2')
+    t.mode = 2 // left in host mode by another tool, as found on a real one
+    const s = new LogitechSession(await new LogitechDevice(t, 1).connect())
+    await s.load()
+    expect(s.dev.onboard?.fmt).toBe(7)
+    expect(s.editable).toBe(true)
+    expect([s.hitsCaps, s.zones]).toEqual([null, []])
+    expect(t.mode).toBe(1)
+    expect(s.notice).toMatch(/onboard profiles/)
+    const p = structuredClone(s.profiles[0])
+    expect(p.hits).toBeNull()
+    p.stages[0] = { x: 1000, y: 1000, lod: 2 }
+    await s.saveProfile(p)
+    const stored = await s.dev.readSector(1)
+    expect(decode(1, stored, 7).stages[0].x).toBe(1000)
+    expect(toHex(stored.subarray(0x26, 0x2c))).toBe('ffffffffffff')
+    const live = await s.dev.call(0x2202, 5, [0])
+    expect((live[1] << 8) | live[2]).toBe(1000)
   })
 
   it('repairs the live stage after a gap, like the real firmware needs', async () => {
