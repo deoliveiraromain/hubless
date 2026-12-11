@@ -37,6 +37,35 @@ export const SUPERLIGHT2_FACTORY = withCrc(
   )
 )
 
+// Profile sector 1 of a real G915 TKL (format 4): F1-F12 on G1-G12, the M-key entries, a fixed purple on both zones.
+export const KEYBOARD_PROFILE = Uint8Array.from(
+  Buffer.from(
+      '010000000000000000000000000000000000ffffffffffffffffffff3c002c01' +
+        '8002003a8002003b8002003c8002003d8002003e8002003f8002004080020041' +
+        '80020042800200438002004480020045900d0001900d0002900d0003ffffffff' +
+        'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff' +
+        'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff' +
+        'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff' +
+        'ffffffffffffffffffffffffffffffff019002ff00000000000000019002ff00' +
+        '000000000000019002ff00000000000000019002ff00000000000000ffa749',
+    'hex'
+  )
+)
+// Its factory profile from ROM sector 0x0101 (no CRC stored): the same keys, colour cycle on both zones.
+export const KEYBOARD_FACTORY = Uint8Array.from(
+  Buffer.from(
+      '010000000000000000000000000000000000ffffffffffffffffffff3c002c01' +
+        '8002003a8002003b8002003c8002003d8002003e8002003f8002004080020041' +
+        '80020042800200438002004480020045900d0001900d0002900d0003ffffffff' +
+        'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff' +
+        'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff' +
+        'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff' +
+        'ffffffffffffffffffffffffffffffff03000000000013886400000300000000' +
+        '00138864000003000000000013883200000300000000001388320000ffffff',
+    'hex'
+  )
+)
+
 const SUPERSTRIKE_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1d4b, 0x0020, 0x1004, 0x2250, 0x2251, 0x2202, 0x8090,
   0x80e0, 0x1b0c, 0x8061, 0x8100, 0x8110]
 // A G733-style headset and a G915-style keyboard (the keyboard also has onboard memory, like the real one).
@@ -45,9 +74,9 @@ const SUPERLIGHT2_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1d4b, 0x0020, 0x
   0x80e0, 0x8061, 0x8100, 0x8110]
 const G733_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1f20, 0x8300, 0x8310, 0x8070]
 const G915_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1004, 0x4521, 0x8040, 0x8071, 0x8100]
-// A G915 TKL as found on real hardware: battery voltage (0x1001) and disable-keys-by-usage (0x4522) instead of
-// 0x1004 and 0x4521.
-const G915TKL_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1001, 0x4522, 0x8040, 0x8071, 0x8100]
+// A G915 TKL as found on real hardware: battery voltage (0x1001), disable-keys-by-usage (0x4522), 12 G-keys (0x8010),
+// two RGB clusters (0x8071) and onboard profiles in format 4.
+const G915TKL_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1001, 0x4522, 0x8010, 0x8040, 0x8071, 0x8100]
 const G502_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1d4b, 0x0020, 0x1b04, 0x2201, 0x8060, 0x8070, 0x8100]
 
 /** A G502 HERO style profile (format 2): 1000 Hz, stages 400/800/1600/3200/6400, a cyan main light and a blue
@@ -109,14 +138,15 @@ export class SimTransport implements Transport {
       superstrike: SUPERSTRIKE_FEATURES, superlight2: SUPERLIGHT2_FEATURES,
       g502: G502_FEATURES, g733: G733_FEATURES, g915: G915_FEATURES, g915tkl: G915TKL_FEATURES
     }[model]
-    this.fmt = model === 'g502' ? 2 : model === 'superlight2' ? 7 : 8
-    const factory = model === 'g502' ? g502Profile() : model === 'superlight2' ? SUPERLIGHT2_FACTORY : FACTORY
+    this.fmt = model === 'g502' ? 2 : model === 'superlight2' ? 7 : model === 'g915tkl' ? 4 : 8
+    const factory =
+      model === 'g502' ? g502Profile() : model === 'superlight2' ? SUPERLIGHT2_FACTORY : model === 'g915tkl' ? KEYBOARD_PROFILE : FACTORY
     const ctl = new Uint8Array(255).fill(0xff)
     ctl.set([0, 1, 1, 0xff, 0, 2, 0, 0xff, 0, 3, 0, 0xff, 0, 4, 0, 0xff, 0, 5, 0, 0xff])
     this.sectors.set(0, withCrc(ctl))
     for (let s = 1; s <= 5; s++) this.sectors.set(s, factory)
     this.sectors.set(0x100, Uint8Array.from([1, 1, 1, 0xff, ...new Array(251).fill(0xff)]))
-    this.sectors.set(0x101, factory)
+    this.sectors.set(0x101, model === 'g915tkl' ? KEYBOARD_FACTORY : factory)
     if (model === 'g502') this.stage = 1
   }
 
@@ -249,6 +279,13 @@ export class SimTransport implements Transport {
           return []
         }
         break
+      case 0x8010:
+        if (fn === 0) return [12]
+        break
+      case 0x8071: // two clusters: logo (location 2), then the keys (location 1)
+        if (fn === 0 && p[0] === 0xff) return [0xff, 0, 2, 0, 2, 0, 4]
+        if (fn === 0 && p[0] < 2) return [p[0], 0, 0, p[0] === 0 ? 2 : 1, 4]
+        break
       case 0x4521:
         if (fn === 0) return [0x1f]
         if (fn === 1) return [this.disabled]
@@ -273,6 +310,7 @@ export class SimTransport implements Transport {
   private onboard(fn: number, p: number[]): number[] | null {
     switch (fn) {
       case 0:
+        if (this.model === 'g915tkl') return [1, 4, 1, 3, 3, 0x0f, 0x10, 0, 0xff, 0x36, 4]
         return isExtendedFormat(this.fmt)
           ? [1, this.fmt, 1, 5, 1, 5, 0x10, 0, 0xff, 0x0a, 4]
           : [1, 2, 1, 5, 1, 11, 0x10, 0, 0xff, 0x0a, 4]

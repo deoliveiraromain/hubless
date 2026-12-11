@@ -88,7 +88,7 @@ describe('battery voltage (0x1001)', () => {
     const k = new LogiKeyboard(dev)
     await k.load()
     expect(k.state()).toMatchObject({ battery: 65, charging: false })
-    expect(k.state().settings.map((s) => s.key)).toEqual(['brightness', 'lockWin', 'lockCaps', 'lockMenu', 'lockInsert'])
+    expect(k.state().settings.filter((s) => s.group !== 'Keys' && s.group !== 'Lighting effects').map((s) => s.key)).toEqual(['brightness', 'lockWin', 'lockCaps', 'lockMenu', 'lockInsert'])
     t.voltageFlags = 0x80
     await k.refresh()
     expect(k.state().charging).toBe(true)
@@ -107,7 +107,7 @@ describe('game mode by HID usage (0x4522, G915 TKL)', () => {
     const { saved, store } = memory()
     const k = new LogiKeyboard(dev, store)
     await k.load()
-    expect(k.state().settings.map((s) => s.key)).toEqual(['brightness', 'lockWin', 'lockCaps', 'lockMenu', 'lockInsert'])
+    expect(k.state().settings.filter((s) => s.group !== 'Keys' && s.group !== 'Lighting effects').map((s) => s.key)).toEqual(['brightness', 'lockWin', 'lockCaps', 'lockMenu', 'lockInsert'])
     expect(t.disabledUsages.size).toBe(0)
     await k.set('lockWin', 1)
     await k.set('lockCaps', 1)

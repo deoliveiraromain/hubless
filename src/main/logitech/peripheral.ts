@@ -9,6 +9,7 @@ import type { DeviceKind, DeviceSetting, PeripheralState, SettingValue } from '@
 import { checkValue, type PeripheralSession } from '../peripheral'
 import { voltsToPercent } from './battery'
 import { F, type LogitechDevice } from './device'
+import { KeyboardOnboard } from './keyboard-onboard'
 
 export { voltsToPercent }
 
@@ -185,6 +186,8 @@ export class LogiKeyboard extends LogiPeripheral {
   kind: DeviceKind = 'keyboard'
   private brightness: { min: number; max: number; onOff: boolean } | null = null
   private keyMask = 0
+  /** G-key assignments and lighting effects stored in the keyboard (null: no editable onboard profile). */
+  private profile: KeyboardOnboard | null = null
 
   constructor(dev: LogitechDevice, private store?: KeyboardStore) {
     super(dev)
@@ -192,7 +195,10 @@ export class LogiKeyboard extends LogiPeripheral {
 
   async load() {
     this.settings = []
-    this.note = 'Lighting effects for Logitech keyboards aren’t supported yet; the keyboard keeps its own.'
+    this.profile = await KeyboardOnboard.open(this.dev)
+    this.note = this.profile
+      ? this.profile.note
+      : 'Lighting effects for Logitech keyboards aren’t supported yet; the keyboard keeps its own.'
     await this.readBattery()
     if (this.dev.has(PF.BRIGHTNESS)) {
       const i = await this.dev.call(PF.BRIGHTNESS, 0)
@@ -220,6 +226,7 @@ export class LogiKeyboard extends LogiPeripheral {
         this.settings.push({ key: l.key, label: `Lock the ${l.name}`, hint: l.key === 'lockWin' ? 'Game mode: the Windows key does nothing, so it can’t pull you out of a game' : undefined, group: 'Game mode', kind: 'switch', value: saved[l.key] ? 1 : 0 })
       await this.applyUsageLocks()
     }
+    if (this.profile) this.settings.push(...this.profile.settings)
   }
 
   /** Sends the locks chosen in the settings: every key back on, then the locked ones off. */
@@ -230,6 +237,11 @@ export class LogiKeyboard extends LogiPeripheral {
   }
 
   async set(key: string, value: SettingValue) {
+    if (this.profile?.handles(key)) {
+      await this.profile.set(key, value)
+      this.settings = [...this.settings.filter((x) => !this.profile!.handles(x.key)), ...this.profile.settings]
+      return
+    }
     const s = this.setting(key)
     const v = checkValue(s, value) as number
     if (key === 'brightness' && this.brightness) {

@@ -35,8 +35,14 @@ Hypothesis to verify: rt byte bit0 = rapid-trigger ON (Solaar treats it as a "fl
 Battery is 0x1001 Battery Voltage only (no 0x1004/0x1000): fn0 → [mV BE16, flags], flags bit 7 = external power,
 bits 0-1 = charging / full / not charging / error (Solaar). Read `0f 30 00` = 3888 mV ≈ 65 %. Many older G mice
 (G Pro Wireless, G703, first Superlight) use 0x1001 too. Game mode: this keyboard has 0x4522 (disable keys by usage),
-not 0x4521; 0x4522's functions aren't documented anywhere public (Solaar only names it), so it isn't offered.
+not 0x4521; functions as documented by OpenGHub (fn3 enable all, fn1 disable ≤16 usages).
 Brightness 0x8040 works. Hardware check: test/hardware-g915tkl.test.ts.
+
+## G915 TKL onboard profile (format 4, wpid 0x408E, written and restored on hardware)
+Info `01 04 01 03 03 0f 10 00 ff 36 04`: 3 profiles, 15 actions, 255-byte sectors. G-series layout: actions from 0x20
+(G1-G12 = `80 02 00 3a..45` = F1-F12, then `90 0d 00 01..03`), lighting at 0xD0/0xDB (+0xE6/0xF1) in 0x8071 cluster
+order: logo (location 2), keys (location 1). The keyboard uses a changed profile once it is selected again (0x8100 fn3).
+Remapping there needs no 0x8010 software control (which diverts every G-key). Code: src/main/logitech/keyboard-onboard.ts.
 
 ## Onboard functions
 fn0 info, fn1 setMode, fn2 getMode, fn3 setCurrentProfile, fn4 getCurrentProfile, fn5 read 16B,
