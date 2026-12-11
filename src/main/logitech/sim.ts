@@ -23,6 +23,9 @@ const SUPERSTRIKE_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1d4b, 0x0020, 0x
 // A G733-style headset and a G915-style keyboard (the keyboard also has onboard memory, like the real one).
 const G733_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1f20, 0x8300, 0x8310, 0x8070]
 const G915_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1004, 0x4521, 0x8040, 0x8071, 0x8100]
+// A G915 TKL as found on real hardware: battery voltage (0x1001) and disable-keys-by-usage (0x4522) instead of
+// 0x1004 and 0x4521.
+const G915TKL_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1001, 0x4522, 0x8040, 0x8071, 0x8100]
 const G502_FEATURES = [0x0000, 0x0001, 0x0003, 0x0005, 0x1d4b, 0x0020, 0x1b04, 0x2201, 0x8060, 0x8070, 0x8100]
 
 /** A G502 HERO style profile (format 2): 1000 Hz, stages 400/800/1600/3200/6400, a cyan main light and a blue
@@ -68,6 +71,8 @@ export class SimTransport implements Transport {
   sidetone = 30
   autoOff = 30
   millivolts = 3900
+  /** 0x1001 flags: bit 7 external power, bits 0-1 charging / full / not charging / error. */
+  voltageFlags = 0
   eq = [0, 2, 0, -3, 4]
   disabled = 0
   bright = { on: 1, level: 60 }
@@ -75,8 +80,10 @@ export class SimTransport implements Transport {
   private features: number[]
   private fmt: number
 
-  constructor(public model: 'superstrike' | 'g502' | 'g733' | 'g915' = 'superstrike') {
-    this.features = { superstrike: SUPERSTRIKE_FEATURES, g502: G502_FEATURES, g733: G733_FEATURES, g915: G915_FEATURES }[model]
+  constructor(public model: 'superstrike' | 'g502' | 'g733' | 'g915' | 'g915tkl' = 'superstrike') {
+    this.features = {
+      superstrike: SUPERSTRIKE_FEATURES, g502: G502_FEATURES, g733: G733_FEATURES, g915: G915_FEATURES, g915tkl: G915TKL_FEATURES
+    }[model]
     this.fmt = model === 'g502' ? 2 : 8
     const factory = model === 'g502' ? g502Profile() : FACTORY
     const ctl = new Uint8Array(255).fill(0xff)
@@ -126,14 +133,17 @@ export class SimTransport implements Transport {
         if (fn === 1) return [0, ...Buffer.from('MPM'), 0x42, 0x00, 0x00, 0x11]
         break
       case 0x0005: {
-        const name = Buffer.from({ g502: 'G502 HERO Gaming Mouse', superstrike: 'PRO X2 SUPERSTRIKE', g733: 'G733 Gaming Headset', g915: 'G915 TKL LIGHTSPEED Wireless RGB Mechanical Gaming Keyboard' }[this.model])
+        const name = Buffer.from({ g502: 'G502 HERO Gaming Mouse', superstrike: 'PRO X2 SUPERSTRIKE', g733: 'G733 Gaming Headset', g915: 'G915 TKL LIGHTSPEED Wireless RGB Mechanical Gaming Keyboard', g915tkl: 'G915 TKL LIGHTSPEED Wireless RGB Mechanical Gaming Keyboard' }[this.model])
         if (fn === 0) return [name.length]
         if (fn === 1) return [...name.subarray(p[0], p[0] + 16)]
-        if (fn === 2) return [{ g733: 8, g915: 0, g502: 3, superstrike: 3 }[this.model]]
+        if (fn === 2) return [{ g733: 8, g915: 0, g915tkl: 0, g502: 3, superstrike: 3 }[this.model]]
         break
       }
       case 0x1004:
         if (fn === 1) return [this.battery, 4, 0, 0]
+        break
+      case 0x1001:
+        if (fn === 0) return [this.millivolts >> 8, this.millivolts & 0xff, this.voltageFlags]
         break
       case 0x2202:
         if (fn === 2) {
