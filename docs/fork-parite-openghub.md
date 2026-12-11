@@ -10,13 +10,18 @@ Rien n'a été écrit dans les appareils pendant cette étude : toutes les lectu
 ## 1. Ce que changent les branches
 
 - **`feat/onboard-format-7`** : Hubless refusait le format de mémoire 7 de la Superlight 2, donc la souris n'avait que la page
-  « Device settings ». Il sait maintenant le lire et l'écrire (disposition du format 8, sans HITS) : les pages DPI, cadence, boutons et
-  profils sont débloquées. Pas de nouvelle fonction : ce sont celles de Hubless, rendues disponibles pour ce modèle.
+  « Device settings ». Il sait maintenant le lire et l'écrire : les pages DPI, cadence, boutons et profils sont débloquées. Pas de nouvelle
+  fonction : ce sont celles de Hubless, rendues disponibles pour ce modèle. DPI, cadence et boutons testés sur le matériel.
 - **`feat/battery-voltage`** : Hubless lit en plus la batterie via `0x1001`. Résultat : la batterie du G915 TKL s'affiche, et celle des
-  anciennes souris G qui utilisent cette fonction aussi.
-- **`local/build`** : ces branches réunies, plus ce document. C'est la base de l'AppImage du fork.
+  anciennes souris G aussi.
+- **`feat/keyboard-game-mode`** : nouvelle fonction, le mode jeu via `0x4522` (verrouiller Windows, Verr Maj, Menu, Insert). Le choix
+  est mémorisé par Hubless et réappliqué à chaque connexion.
+- **`feat/keyboard-onboard-profile`** : nouvelles fonctions, écrites dans la mémoire du clavier (marchent Hubless fermé et sur le Mac) :
+  remappage de F1–F12 (touche, F13–F24, multimédia, désactivée) sans détournement logiciel, et effets d'éclairage par zone (logo,
+  touches) : éteint, couleur, respiration, cycle.
+- **`local/build`** : toutes ces branches réunies, plus ce document. C'est la base de l'AppImage du fork.
 
-Chaque branche part de `b716f07` (Hubless 0.23.0) et peut devenir sa propre pull request.
+Chaque branche `feat/…` part de `b716f07` (Hubless 0.23.0) et peut devenir sa propre pull request.
 
 ## 2. Ce que les appareils annoncent (HID++ 2.0)
 
@@ -157,6 +162,8 @@ réécrire à partir de la compréhension du protocole, sans traduire le code li
 communication dans Hubless (aujourd'hui HID++ uniquement). D'ici là : `headsetcontrol` en ligne de commande.
 
 ## 5. Priorités proposées
+
+Fait le 2026-12-12 : points 1 à 4 (testés sur le matériel). Restent les points 5 à 7.
 
 1. 🟢 **Mode jeu du G915 TKL** (`0x4522`) : petit, utile, testable sans risque (tout réactiver à la fin).
 2. 🟢/🟡 **Remapper F1–F12 dans la mémoire du clavier** : réutilise le codec existant, sans détournement. Test matériel avec sauvegarde
