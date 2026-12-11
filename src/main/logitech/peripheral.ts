@@ -8,6 +8,7 @@
 import type { DeviceKind, DeviceSetting, PeripheralState, SettingValue } from '@shared/types'
 import { checkValue, type PeripheralSession } from '../peripheral'
 import { type LogitechDevice } from './device'
+import { KeyboardOnboard } from './keyboard-onboard'
 
 export const PF = {
   NAME: 0x0005, BATTERY_UNIFIED: 0x1004, BATTERY: 0x1000, ADC: 0x1f20, DISABLE_KEYS: 0x4521, BRIGHTNESS: 0x8040,
@@ -176,10 +177,15 @@ export class LogiKeyboard extends LogiPeripheral {
   kind: DeviceKind = 'keyboard'
   private brightness: { min: number; max: number; onOff: boolean } | null = null
   private keyMask = 0
+  /** G-key assignments and lighting effects stored in the keyboard (null: no editable onboard profile). */
+  private profile: KeyboardOnboard | null = null
 
   async load() {
     this.settings = []
-    this.note = 'Lighting effects for Logitech keyboards aren’t supported yet; the keyboard keeps its own.'
+    this.profile = await KeyboardOnboard.open(this.dev)
+    this.note = this.profile
+      ? this.profile.note
+      : 'Lighting effects for Logitech keyboards aren’t supported yet; the keyboard keeps its own.'
     await this.readBattery()
     if (this.dev.has(PF.BRIGHTNESS)) {
       const i = await this.dev.call(PF.BRIGHTNESS, 0)
@@ -202,9 +208,15 @@ export class LogiKeyboard extends LogiPeripheral {
         if (this.keyMask & bit)
           this.settings.push({ key: `lock${bit}`, label: `Lock the ${name}`, hint: bit === 0x10 ? 'Game mode: the Windows key does nothing, so it can’t pull you out of a game' : undefined, group: 'Game mode', kind: 'switch', value: off & bit ? 1 : 0 })
     }
+    if (this.profile) this.settings.push(...this.profile.settings)
   }
 
   async set(key: string, value: SettingValue) {
+    if (this.profile?.handles(key)) {
+      await this.profile.set(key, value)
+      this.settings = [...this.settings.filter((x) => !this.profile!.handles(x.key)), ...this.profile.settings]
+      return
+    }
     const s = this.setting(key)
     const v = checkValue(s, value) as number
     if (key === 'brightness' && this.brightness) {
