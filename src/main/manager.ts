@@ -24,7 +24,7 @@ import { HidrawTransport, Offline, Timeout, endpoints, type Transport } from './
 import { LogitechSession } from './logitech/session'
 import { LogiHeadset, LogiKeyboard, logitechKind } from './logitech/peripheral'
 import { SimTransport } from './logitech/sim'
-import { VENDORS, saveCamera, saveHeadset, saveLighting, savedCamera, savedHeadset, savedLighting } from './storage'
+import { VENDORS, saveCamera, saveHeadset, saveKeyboard, saveLighting, savedCamera, savedHeadset, savedKeyboard, savedLighting } from './storage'
 import { WebcamSession } from './webcam/session'
 import { type CameraBackend, SimCamera, hasV4l2Ctl, realCameras } from './webcam/uvc'
 import { WootingSession, WootingTransport, wootingEndpoint } from './wooting/wooting'
@@ -522,7 +522,7 @@ export class DeviceManager extends EventEmitter {
           const dev = await new LogitechDevice(t, slot, name).connect()
           const kind = await logitechKind(dev)
           if (kind === 'headset' || kind === 'keyboard') {
-            const ps = kind === 'headset' ? new LogiHeadset(dev) : new LogiKeyboard(dev)
+            const ps = kind === 'headset' ? new LogiHeadset(dev) : new LogiKeyboard(dev, { load: savedKeyboard, save: saveKeyboard })
             await ps.load()
             const id = `logitech-${dev.serial || serial || ep.path}`
             const connection = ep.receiver || ep.headset ? 'LIGHTSPEED wireless' : 'USB cable'

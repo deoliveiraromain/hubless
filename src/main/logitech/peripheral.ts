@@ -1,7 +1,7 @@
 // Logitech G headsets and keyboards over HID++ 2.0 (the same protocol as the mice). Only settings the device
 // firmware keeps or applies by itself, so nothing depends on Hubless staying open:
 //   headsets  0x8300 sidetone, 0x8310 equalizer, 0x1F20 battery voltage and auto power-off, 0x1004/0x1000 battery
-//   keyboards 0x8040 backlight brightness, 0x4521 disable keys (game mode), 0x1004/0x1000 battery
+//   keyboards 0x8040 backlight brightness, 0x4521 or 0x4522 disable keys (game mode), 0x1004/0x1000 battery
 // Byte layouts follow Solaar (lib/logitech_receiver/settings_templates.py and hidpp20.py).
 // Keyboard RGB effects need software control of the lighting (0x8071 SetSWControl), which switches off the keyboard's
 // own lighting and must be kept alive by the host: not done yet.
@@ -10,7 +10,8 @@ import { checkValue, type PeripheralSession } from '../peripheral'
 import { type LogitechDevice } from './device'
 
 export const PF = {
-  NAME: 0x0005, BATTERY_UNIFIED: 0x1004, BATTERY: 0x1000, ADC: 0x1f20, DISABLE_KEYS: 0x4521, BRIGHTNESS: 0x8040,
+  NAME: 0x0005, BATTERY_UNIFIED: 0x1004, BATTERY: 0x1000, ADC: 0x1f20, DISABLE_KEYS: 0x4521, DISABLE_BY_USAGE: 0x4522,
+  BRIGHTNESS: 0x8040,
   SIDETONE: 0x8300, EQUALIZER: 0x8310, DPI: 0x2201, DPI_EXT: 0x2202, HITS: 0x1b0c
 } as const
 
@@ -44,11 +45,29 @@ export async function logitechKind(dev: LogitechDevice): Promise<DeviceKind | nu
     }
   }
   if (dev.has(PF.SIDETONE) || dev.has(PF.EQUALIZER) || dev.has(PF.ADC)) return 'headset'
-  if (dev.has(PF.DISABLE_KEYS) || dev.has(PF.BRIGHTNESS)) return 'keyboard'
+  if (dev.has(PF.DISABLE_KEYS) || dev.has(PF.DISABLE_BY_USAGE) || dev.has(PF.BRIGHTNESS)) return 'keyboard'
   return null
 }
 
 const KEY_NAMES: [number, string][] = [[0x10, 'Windows key'], [0x01, 'Caps Lock'], [0x02, 'Num Lock'], [0x04, 'Scroll Lock'], [0x08, 'Insert']]
+
+/**
+ * Keys game mode can lock on keyboards with 0x4522 (disable keys by HID usage, e.g. the G915 TKL). Functions as in
+ * OpenGHub (src-tauri/src/hidpp/features.rs, MIT): fn3 enables every key, fn1 disables up to 16 usages per call.
+ * The keyboard can't say which keys are off, so Hubless keeps the choice and sets it again whenever it connects.
+ */
+export const USAGE_LOCKS: { key: string; name: string; usages: number[] }[] = [
+  { key: 'lockWin', name: 'Windows key', usages: [0xe3, 0xe7] },
+  { key: 'lockCaps', name: 'Caps Lock', usages: [0x39] },
+  { key: 'lockMenu', name: 'Menu key', usages: [0x65] },
+  { key: 'lockInsert', name: 'Insert', usages: [0x49] }
+]
+
+/** Where a keyboard's choices that it can't report back are kept (per serial number). */
+export interface KeyboardStore {
+  load(serial: string): Record<string, number> | null
+  save(serial: string, values: Record<string, number>): void
+}
 
 abstract class LogiPeripheral implements PeripheralSession {
   battery: number | null = null
@@ -177,6 +196,10 @@ export class LogiKeyboard extends LogiPeripheral {
   private brightness: { min: number; max: number; onOff: boolean } | null = null
   private keyMask = 0
 
+  constructor(dev: LogitechDevice, private store?: KeyboardStore) {
+    super(dev)
+  }
+
   async load() {
     this.settings = []
     this.note = 'Lighting effects for Logitech keyboards aren’t supported yet; the keyboard keeps its own.'
@@ -201,7 +224,19 @@ export class LogiKeyboard extends LogiPeripheral {
       for (const [bit, name] of KEY_NAMES)
         if (this.keyMask & bit)
           this.settings.push({ key: `lock${bit}`, label: `Lock the ${name}`, hint: bit === 0x10 ? 'Game mode: the Windows key does nothing, so it can’t pull you out of a game' : undefined, group: 'Game mode', kind: 'switch', value: off & bit ? 1 : 0 })
+    } else if (this.dev.has(PF.DISABLE_BY_USAGE)) {
+      const saved = this.store?.load(this.dev.serial) ?? {}
+      for (const l of USAGE_LOCKS)
+        this.settings.push({ key: l.key, label: `Lock the ${l.name}`, hint: l.key === 'lockWin' ? 'Game mode: the Windows key does nothing, so it can’t pull you out of a game' : undefined, group: 'Game mode', kind: 'switch', value: saved[l.key] ? 1 : 0 })
+      await this.applyUsageLocks()
     }
+  }
+
+  /** Sends the locks chosen in the settings: every key back on, then the locked ones off. */
+  private async applyUsageLocks() {
+    const usages = USAGE_LOCKS.filter((l) => this.setting(l.key)?.value).flatMap((l) => l.usages)
+    await this.dev.call(PF.DISABLE_BY_USAGE, 3)
+    for (let i = 0; i < usages.length; i += 16) await this.dev.call(PF.DISABLE_BY_USAGE, 1, usages.slice(i, i + 16))
   }
 
   async set(key: string, value: SettingValue) {
@@ -219,6 +254,16 @@ export class LogiKeyboard extends LogiPeripheral {
       await this.dev.call(PF.BRIGHTNESS, 2, [level >> 8, level & 0xff])
       const r = await this.dev.call(PF.BRIGHTNESS, 1)
       s!.value = (r[0] << 8) | r[1]
+    } else if (USAGE_LOCKS.some((l) => l.key === key)) {
+      const before = s!.value
+      s!.value = v
+      try {
+        await this.applyUsageLocks()
+      } catch (e) {
+        s!.value = before
+        throw e
+      }
+      this.store?.save(this.dev.serial, Object.fromEntries(USAGE_LOCKS.map((l) => [l.key, this.setting(l.key)!.value])))
     } else if (key.startsWith('lock')) {
       const bit = Number(key.slice(4))
       const cur = (await this.dev.call(PF.DISABLE_KEYS, 1))[0]

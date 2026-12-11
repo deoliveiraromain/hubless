@@ -4,7 +4,7 @@ import { LogitechDevice } from '../src/main/logitech/device'
 import { LogiHeadset, LogiKeyboard, logitechKind, voltsToPercent } from '../src/main/logitech/peripheral'
 import { SimTransport } from '../src/main/logitech/sim'
 
-const open = async (model: 'g733' | 'g915' | 'superstrike' | 'g502') => {
+const open = async (model: 'g733' | 'g915' | 'g915tkl' | 'superstrike' | 'g502') => {
   const t = new SimTransport(model)
   return { t, dev: await new LogitechDevice(t, model === 'superstrike' ? 1 : 0xff).connect() }
 }
@@ -13,6 +13,7 @@ describe('what a Logitech device is', () => {
   it('knows headsets, keyboards (even with onboard memory) and mice apart', async () => {
     expect(await logitechKind((await open('g733')).dev)).toBe('headset')
     expect(await logitechKind((await open('g915')).dev)).toBe('keyboard')
+    expect(await logitechKind((await open('g915tkl')).dev)).toBe('keyboard')
     expect(await logitechKind((await open('superstrike')).dev)).toBe('mouse')
     expect(await logitechKind((await open('g502')).dev)).toBe('mouse')
   })
@@ -63,5 +64,38 @@ describe('Logitech keyboard', () => {
     expect(t.disabled).toBe(0x11)
     await k.set('lock16', 0)
     expect(t.disabled).toBe(0x01)
+  })
+})
+
+describe('game mode by HID usage (0x4522, G915 TKL)', () => {
+  const memory = () => {
+    const saved = new Map<string, Record<string, number>>()
+    return { saved, store: { load: (k: string) => saved.get(k) ?? null, save: (k: string, v: Record<string, number>) => void saved.set(k, v) } }
+  }
+
+  it('offers the locks, sends them, and remembers them', async () => {
+    const { t, dev } = await open('g915tkl')
+    const { saved, store } = memory()
+    const k = new LogiKeyboard(dev, store)
+    await k.load()
+    expect(k.state().settings.map((s) => s.key)).toEqual(['brightness', 'lockWin', 'lockCaps', 'lockMenu', 'lockInsert'])
+    expect(t.disabledUsages.size).toBe(0)
+    await k.set('lockWin', 1)
+    await k.set('lockCaps', 1)
+    expect([...t.disabledUsages].sort((a, b) => a - b)).toEqual([0x39, 0xe3, 0xe7])
+    await k.set('lockWin', 0)
+    expect([...t.disabledUsages]).toEqual([0x39])
+    expect(saved.get(dev.serial)).toEqual({ lockWin: 0, lockCaps: 1, lockMenu: 0, lockInsert: 0 })
+  })
+
+  it('locks the keys again when the keyboard comes back', async () => {
+    const { t, dev } = await open('g915tkl')
+    const { store } = memory()
+    store.save(dev.serial, { lockWin: 1 })
+    t.disabledUsages.clear() // the keyboard forgot them (switched off)
+    const k = new LogiKeyboard(dev, store)
+    await k.load()
+    expect(k.state().settings.find((s) => s.key === 'lockWin')!.value).toBe(1)
+    expect([...t.disabledUsages].sort((a, b) => a - b)).toEqual([0xe3, 0xe7])
   })
 })
