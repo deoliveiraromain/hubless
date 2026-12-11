@@ -1,10 +1,11 @@
 // Logitech G headsets and keyboards over HID++: telling them from mice, and their settings.
 import { describe, expect, it } from 'vitest'
+import { decodeBatteryVoltage } from '../src/main/logitech/battery'
 import { LogitechDevice } from '../src/main/logitech/device'
 import { LogiHeadset, LogiKeyboard, logitechKind, voltsToPercent } from '../src/main/logitech/peripheral'
 import { SimTransport } from '../src/main/logitech/sim'
 
-const open = async (model: 'g733' | 'g915' | 'superstrike' | 'g502') => {
+const open = async (model: 'g733' | 'g915' | 'g915tkl' | 'superstrike' | 'g502') => {
   const t = new SimTransport(model)
   return { t, dev: await new LogitechDevice(t, model === 'superstrike' ? 1 : 0xff).connect() }
 }
@@ -13,6 +14,7 @@ describe('what a Logitech device is', () => {
   it('knows headsets, keyboards (even with onboard memory) and mice apart', async () => {
     expect(await logitechKind((await open('g733')).dev)).toBe('headset')
     expect(await logitechKind((await open('g915')).dev)).toBe('keyboard')
+    expect(await logitechKind((await open('g915tkl')).dev)).toBe('keyboard')
     expect(await logitechKind((await open('superstrike')).dev)).toBe('mouse')
     expect(await logitechKind((await open('g502')).dev)).toBe('mouse')
   })
@@ -63,5 +65,33 @@ describe('Logitech keyboard', () => {
     expect(t.disabled).toBe(0x11)
     await k.set('lock16', 0)
     expect(t.disabled).toBe(0x01)
+  })
+})
+
+describe('battery voltage (0x1001)', () => {
+  it('decodes a reading from a real G915 TKL', () => {
+    // 0f 30 00: 3888 mV on battery.
+    expect(decodeBatteryVoltage([0x0f, 0x30, 0x00])).toEqual({ percent: 65, status: 'Discharging', charging: false })
+  })
+
+  it('reads the charging state from the flags', () => {
+    expect(decodeBatteryVoltage([0x0f, 0xa0, 0x80])).toMatchObject({ status: 'Charging', charging: true })
+    expect(decodeBatteryVoltage([0x10, 0x5a, 0x81])).toEqual({ percent: 100, status: 'Fully charged', charging: false })
+    expect(decodeBatteryVoltage([0x0f, 0xa0, 0x82])).toMatchObject({ status: 'Not charging', charging: false })
+    expect(decodeBatteryVoltage([0x0f, 0xa0, 0x83])).toMatchObject({ status: 'Charging error', charging: false })
+    expect(decodeBatteryVoltage([0, 0, 0])).toBeNull()
+  })
+
+  it('shows the battery of a keyboard that only has 0x1001, such as the G915 TKL', async () => {
+    const { t, dev } = await open('g915tkl')
+    t.millivolts = 3888
+    const k = new LogiKeyboard(dev)
+    await k.load()
+    expect(k.state()).toMatchObject({ battery: 65, charging: false })
+    expect(k.state().settings.map((s) => s.key)).toEqual(['brightness'])
+    t.voltageFlags = 0x80
+    await k.refresh()
+    expect(k.state().charging).toBe(true)
+    expect(await dev.battery()).toMatchObject({ percent: 65, status: 'Charging' })
   })
 })

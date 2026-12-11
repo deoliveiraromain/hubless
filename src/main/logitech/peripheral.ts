@@ -1,31 +1,21 @@
 // Logitech G headsets and keyboards over HID++ 2.0 (the same protocol as the mice). Only settings the device
 // firmware keeps or applies by itself, so nothing depends on Hubless staying open:
 //   headsets  0x8300 sidetone, 0x8310 equalizer, 0x1F20 battery voltage and auto power-off, 0x1004/0x1000 battery
-//   keyboards 0x8040 backlight brightness, 0x4521 disable keys (game mode), 0x1004/0x1000 battery
+//   keyboards 0x8040 backlight brightness, 0x4521 disable keys (game mode), 0x1004/0x1000/0x1001 battery
 // Byte layouts follow Solaar (lib/logitech_receiver/settings_templates.py and hidpp20.py).
 // Keyboard RGB effects need software control of the lighting (0x8071 SetSWControl), which switches off the keyboard's
 // own lighting and must be kept alive by the host: not done yet.
 import type { DeviceKind, DeviceSetting, PeripheralState, SettingValue } from '@shared/types'
 import { checkValue, type PeripheralSession } from '../peripheral'
-import { type LogitechDevice } from './device'
+import { voltsToPercent } from './battery'
+import { F, type LogitechDevice } from './device'
+
+export { voltsToPercent }
 
 export const PF = {
   NAME: 0x0005, BATTERY_UNIFIED: 0x1004, BATTERY: 0x1000, ADC: 0x1f20, DISABLE_KEYS: 0x4521, BRIGHTNESS: 0x8040,
   SIDETONE: 0x8300, EQUALIZER: 0x8310, DPI: 0x2201, DPI_EXT: 0x2202, HITS: 0x1b0c
 } as const
-
-/** Battery voltage (mV) to percent, Solaar's table for the lithium cells in Logitech headsets. */
-const VOLTS: [number, number][] = [[4186, 100], [4067, 90], [3989, 80], [3922, 70], [3859, 60], [3811, 50], [3778, 40], [3751, 30], [3717, 20], [3671, 10], [3646, 5], [3579, 2], [3500, 0]]
-export function voltsToPercent(mv: number) {
-  if (mv >= VOLTS[0][0]) return 100
-  if (mv <= VOLTS[VOLTS.length - 1][0]) return 0
-  for (let i = 0; i < VOLTS.length - 1; i++) {
-    const [vh, ph] = VOLTS[i]
-    const [vl, pl] = VOLTS[i + 1]
-    if (mv <= vh && mv >= vl) return Math.round(pl + ((ph - pl) * (mv - vl)) / (vh - vl))
-  }
-  return 0
-}
 
 /**
  * What a Logitech HID++ device is. The device type (0x0005 function 2) says it directly on most; older ones are
@@ -100,7 +90,7 @@ abstract class LogiPeripheral implements PeripheralSession {
       }
       return
     }
-    if (this.dev.has(PF.BATTERY_UNIFIED) || this.dev.has(PF.BATTERY)) {
+    if (this.dev.has(PF.BATTERY_UNIFIED) || this.dev.has(PF.BATTERY) || this.dev.has(F.BATTERY_VOLTAGE)) {
       const b = await this.dev.battery()
       if (b) {
         this.battery = b.percent

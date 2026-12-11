@@ -1,10 +1,12 @@
 // A connected Logitech HID++ 2.0 device and the features Hubless uses.
 import type { Battery, DpiGridData, Hits } from '@shared/types'
+import { decodeBatteryVoltage } from './battery'
 import { HidppError, Timeout, type Transport, sleep } from './hidpp'
 import { crcOk, hitsFromWire, hitsToWire, withCrc } from './profile'
 
 export const F = {
   ROOT: 0x0000, FEATURE_SET: 0x0001, FW: 0x0003, NAME: 0x0005, BATTERY_UNIFIED: 0x1004, BATTERY: 0x1000,
+  BATTERY_VOLTAGE: 0x1001,
   DPI: 0x2201, DPI_EXT: 0x2202, RATE: 0x8060, RATE_EXT: 0x8061, ONBOARD: 0x8100, HITS: 0x1b0c,
   LED_EFFECTS: 0x8070, RGB_EFFECTS: 0x8071
 } as const
@@ -100,6 +102,7 @@ export class LogitechDevice {
     let r: Buffer | null = null
     if (this.has(F.BATTERY_UNIFIED)) r = await this.call(F.BATTERY_UNIFIED, 1)
     else if (this.has(F.BATTERY)) r = await this.call(F.BATTERY, 0)
+    else if (this.has(F.BATTERY_VOLTAGE)) return decodeBatteryVoltage(await this.call(F.BATTERY_VOLTAGE, 0))
     if (!r) return null
     const status = CHARGING[r[2]] ?? 'Unknown'
     return { percent: r[0], status, charging: status.startsWith('Charging') && status !== 'Charging error' }

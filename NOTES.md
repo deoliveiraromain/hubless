@@ -31,6 +31,13 @@ fn0 caps `00 03 28 14 14 01` (act max 10, rt max 5, hap max 5); fn2 get [btn]; f
 Live now: L/R = `14 08 0c` → act 5, RT level 2, **bit0=0**, haptics 3.
 Hypothesis to verify: rt byte bit0 = rapid-trigger ON (Solaar treats it as a "flag to preserve" → its open RT bug #3287).
 
+## G915 TKL (wpid 0x408E, checked on hardware, read-only)
+Battery is 0x1001 Battery Voltage only (no 0x1004/0x1000): fn0 → [mV BE16, flags], flags bit 7 = external power,
+bits 0-1 = charging / full / not charging / error (Solaar). Read `0f 30 00` = 3888 mV ≈ 65 %. Many older G mice
+(G Pro Wireless, G703, first Superlight) use 0x1001 too. Game mode: this keyboard has 0x4522 (disable keys by usage),
+not 0x4521; 0x4522's functions aren't documented anywhere public (Solaar only names it), so it isn't offered.
+Brightness 0x8040 works. Hardware check: test/hardware-g915tkl.test.ts.
+
 ## Onboard functions
 fn0 info, fn1 setMode, fn2 getMode, fn3 setCurrentProfile, fn4 getCurrentProfile, fn5 read 16B,
 fn6 begin write [sec, 0,0, len], fn7 write 16B, fn8 end, fn11 get stage, fn12 set stage. ROM factory sectors at 0x0100+.
