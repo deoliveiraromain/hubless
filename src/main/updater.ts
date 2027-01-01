@@ -57,6 +57,8 @@ export class Updater {
   /** Set up the updater for this install; returns false where self-update can't work. */
   async init() {
     if (!app.isPackaged) return this.set({ state: 'unsupported', reason: 'Updates are off when running from source.' }), false
+    // Fork builds (0.23.0-fork.3) count as older than the release they're based on, so the official app would replace them.
+    if (app.getVersion().includes('-fork')) return this.set({ state: 'unsupported', reason: 'Updates are off in this fork build, so the official Hubless doesn’t replace it.' }), false
     // electron-updater retries a failed `pacman -U` with `pacman -Sy`, a partial sync that can break an Arch system.
     // Retry plain -U only. (Only used by the password fallback.)
     PacmanUpdater.installWithCommandRunner = (file: string, run: (cmd: string[]) => unknown) => {
