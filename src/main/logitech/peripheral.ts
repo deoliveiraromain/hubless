@@ -45,6 +45,7 @@ const KEY_NAMES: [number, string][] = [[0x10, 'Windows key'], [0x01, 'Caps Lock'
 /**
  * Keys game mode can lock on keyboards with 0x4522 (disable keys by HID usage, e.g. the G915 TKL). Functions as in
  * OpenGHub (src-tauri/src/hidpp/features.rs, MIT): fn3 enables every key, fn1 disables up to 16 usages per call.
+ * The list only takes effect while game mode is on, which the keyboard's own button switches (checked on a G915 TKL).
  * The keyboard can't say which keys are off, so Hubless keeps the choice and sets it again whenever it connects.
  */
 export const USAGE_LOCKS: { key: string; name: string; usages: number[] }[] = [
@@ -223,7 +224,7 @@ export class LogiKeyboard extends LogiPeripheral {
     } else if (this.dev.has(PF.DISABLE_BY_USAGE)) {
       const saved = this.store?.load(this.dev.serial) ?? {}
       for (const l of USAGE_LOCKS)
-        this.settings.push({ key: l.key, label: `Lock the ${l.name}`, hint: l.key === 'lockWin' ? 'Game mode: the Windows key does nothing, so it can’t pull you out of a game' : undefined, group: 'Game mode', kind: 'switch', value: saved[l.key] ? 1 : 0 })
+        this.settings.push({ key: l.key, label: `Lock the ${l.name}`, hint: l.key === 'lockWin' ? 'These locks only work while game mode is on: press the game mode button on the keyboard to turn it on or off' : undefined, group: 'Game mode', kind: 'switch', value: saved[l.key] ? 1 : 0 })
       await this.applyUsageLocks()
     }
     if (this.profile) this.settings.push(...this.profile.settings)
