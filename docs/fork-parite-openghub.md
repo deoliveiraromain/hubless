@@ -22,6 +22,8 @@ Rien n'a été écrit dans les appareils pendant cette étude : toutes les lectu
   touches) : éteint, couleur, respiration, cycle.
 - **`feat/headset-centurion`** : casque PRO X 2 LIGHTSPEED (protocole Centurion) : batterie, retour micro (sidetone) et veille
   automatique, testés sur le matériel. L'égaliseur reste à faire.
+- **`fix/webcam-reset`** : correction d'un bug d'origine : la remise à zéro de la caméra échouait (« Permission denied ») quand la
+  balance des blancs était en automatique. Testé sur une StreamCam.
 - **`local/build`** : toutes ces branches réunies, plus ce document. C'est la base de l'AppImage du fork.
 
 Chaque branche `feat/…` part de `b716f07` (Hubless 0.23.0) et peut devenir sa propre pull request.
