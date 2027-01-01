@@ -15,10 +15,13 @@ Rien n'a été écrit dans les appareils pendant cette étude : toutes les lectu
 - **`feat/battery-voltage`** : Hubless lit en plus la batterie via `0x1001`. Résultat : la batterie du G915 TKL s'affiche, et celle des
   anciennes souris G aussi.
 - **`feat/keyboard-game-mode`** : nouvelle fonction, le mode jeu via `0x4522` (verrouiller Windows, Verr Maj, Menu, Insert). Le choix
-  est mémorisé par Hubless et réappliqué à chaque connexion.
+  est mémorisé par Hubless et réappliqué à chaque connexion. Les verrous n'agissent que quand le mode jeu est actif, avec le bouton
+  Mode jeu du clavier (confirmé sur le matériel).
 - **`feat/keyboard-onboard-profile`** : nouvelles fonctions, écrites dans la mémoire du clavier (marchent Hubless fermé et sur le Mac) :
   remappage de F1–F12 (touche, F13–F24, multimédia, désactivée) sans détournement logiciel, et effets d'éclairage par zone (logo,
   touches) : éteint, couleur, respiration, cycle.
+- **`feat/headset-centurion`** : casque PRO X 2 LIGHTSPEED (protocole Centurion) : batterie, retour micro (sidetone) et veille
+  automatique, testés sur le matériel. L'égaliseur reste à faire.
 - **`local/build`** : toutes ces branches réunies, plus ce document. C'est la base de l'AppImage du fork.
 
 Chaque branche `feat/…` part de `b716f07` (Hubless 0.23.0) et peut devenir sa propre pull request.
@@ -45,7 +48,7 @@ de Hubless · ⛔ à éviter
 |---|---|---|---|---|
 | Luminosité | ✅ | ✅ (`0x8040`) | ✅ | — |
 | Batterie | ✅ (`0x1001`) | ❌ (ne lit pas `0x1001`) | ✅ | — |
-| Mode jeu (verrouiller Windows, etc.) | ✅ (`0x4522`) | ❌ (ne connaît que `0x4521`) | ❌ | 🟢 protocole documenté par OpenGHub (MIT), voir §4.1 |
+| Mode jeu (verrouiller Windows, etc.) | ✅ (`0x4522`) | ❌ (ne connaît que `0x4521`) | ✅ (avec le bouton Mode jeu du clavier) | — |
 | Effets d'éclairage stockés dans le clavier (fixe, respiration, cycle…) | ✅ (`0x8071`) | ❌ | ❌ | 🟢 / 🟡 via le profil interne ou `0x8071` avec écriture en flash, voir §4.2 |
 | Remapper F1–F12 (touches G) | ✅ mais par détournement logiciel (`0x8010` + clavier virtuel) | ❌ | ❌ | 🟢 / 🟡 **dans la mémoire du clavier**, sans détournement, voir §4.3 |
 | Mode mémoire interne ↔ host | ✅ (interrupteur) | Toujours en mémoire interne | Idem | 🟢 trivial, mais inutile sans fonctions logicielles, voir §4.4 |
@@ -69,7 +72,8 @@ de Hubless · ⛔ à éviter
 
 | Fonction | OpenGHub 0.1.4 | Hubless 0.23.0 | Fork actuel | Faisable dans le fork ? |
 |---|---|---|---|---|
-| Tout (sidetone, batterie, égaliseur, veille) | ❌ (mauvais identifiants USB `0aaa`/`0afe`, le vrai est `0af7`, et pas de protocole Centurion) | ❌ (sur la feuille de route) | ❌ | 🟡 / 🔴 voir §4.6. Aujourd'hui : HeadsetControl |
+| Batterie, sidetone, veille | ❌ (mauvais identifiants USB `0aaa`/`0afe`, le vrai est `0af7`, et pas de protocole Centurion) | ❌ (sur la feuille de route) | ✅ testé sur le matériel | — |
+| Égaliseur | ❌ | ❌ | ❌ | 🟡 lecture comprise ; l'écriture demande de calculer des coefficients de filtres, voir §4.6 |
 
 Note : la capture d'écran du README d'OpenGHub qui montre un « PRO X 2 LIGHTSPEED » vient de son mode démo (`src-tauri/src/demo.rs`), pas d'un
 vrai casque.
@@ -163,7 +167,7 @@ communication dans Hubless (aujourd'hui HID++ uniquement). D'ici là : `headsetc
 
 ## 5. Priorités proposées
 
-Fait le 2026-12-12 : points 1 à 4 (testés sur le matériel). Restent les points 5 à 7.
+Fait le 2026-12-12 : points 1 à 4 (testés sur le matériel). Fait le 2027-01-01 : point 6, sauf l'égaliseur. Restent les points 5 et 7.
 
 1. 🟢 **Mode jeu du G915 TKL** (`0x4522`) : petit, utile, testable sans risque (tout réactiver à la fin).
 2. 🟢/🟡 **Remapper F1–F12 dans la mémoire du clavier** : réutilise le codec existant, sans détournement. Test matériel avec sauvegarde
