@@ -100,11 +100,17 @@ export class WebcamSession {
     return this.serial(() => this.resetNow())
   }
   private async resetNow() {
-    // Values the auto switches lock go back first, while they can still be set; the switches after.
-    const back = this.controls.filter((c) => c.value !== c.default).map((c): [string, number] => [c.name, c.default])
-    const values = back.filter(([k]) => !isSwitch(k))
+    // Values the auto switches lock go back first, while they can still be set; the switches after. Values locked right
+    // now are left out: the camera refuses them ("Permission denied"), and its auto mode sets them anyway.
+    this.controls = await this.backend.read(this.info.dev)
+    const changed = () => this.controls.filter((c) => c.value !== c.default && !c.inactive)
+    const pairs = (cs: typeof this.controls) => cs.map((c): [string, number] => [c.name, c.default])
+    const values = pairs(changed().filter((c) => !isSwitch(c.name)))
     if (values.length) await this.backend.set(this.info.dev, values)
-    await this.write(back.filter(([k]) => isSwitch(k)))
+    await this.write(pairs(changed().filter((c) => isSwitch(c.name))))
+    // A switch that is off by default has just unlocked its value.
+    const unlocked = pairs(changed().filter((c) => !isSwitch(c.name) && !values.some(([k]) => k === c.name)))
+    if (unlocked.length) await this.write(unlocked)
     this.saved.values = {}
     this.store.save(this.key, this.saved)
   }

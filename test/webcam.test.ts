@@ -76,4 +76,16 @@ describe('webcam session', () => {
     expect(s.controls.find((c) => c.name === 'exposure_time_absolute')!.value).toBe(250)
     expect(store.m.get(s.key)!.values).toEqual({})
   })
+
+  it('reset leaves alone the values an auto switch locks', async () => {
+    const cam = new SimCamera()
+    const s = new WebcamSession(cam.list()[0], cam, memStore())
+    await s.load()
+    // Auto white balance left the temperature away from its factory value (also after the page last read it).
+    cam.controls.get('/dev/video-demo')!.find((c) => c.name === 'white_balance_temperature')!.value = 5200
+    await s.set({ saturation: 40 })
+    await s.reset()
+    expect(s.controls.find((c) => c.name === 'saturation')!.value).toBe(128)
+    expect(s.controls.find((c) => c.name === 'white_balance_automatic')!.value).toBe(1)
+  })
 })
