@@ -36,6 +36,7 @@ Battery is 0x1001 Battery Voltage only (no 0x1004/0x1000): fn0 → [mV BE16, fla
 bits 0-1 = charging / full / not charging / error (Solaar). Read `0f 30 00` = 3888 mV ≈ 65 %. Many older G mice
 (G Pro Wireless, G703, first Superlight) use 0x1001 too. Game mode: this keyboard has 0x4522 (disable keys by usage),
 not 0x4521; functions as documented by OpenGHub (fn3 enable all, fn1 disable ≤16 usages).
+The list only takes effect while game mode is on, switched by the keyboard's own game mode button.
 Brightness 0x8040 works. Hardware check: test/hardware-g915tkl.test.ts.
 
 ## G915 TKL onboard profile (format 4, wpid 0x408E, written and restored on hardware)
