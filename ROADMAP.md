@@ -11,7 +11,8 @@ What's planned for Hubless, roughly in order. Want something else, or own a devi
 ## Headsets
 
 - **More headsets:** Corsair (Void, Virtuoso), Razer (BlackShark, Kraken), the other SteelSeries Arctis Nova models
-  (Nova 5, Nova Pro, Nova 3) and HyperX Cloud models, and Logitech's newer headsets (PRO X 2, Astro A50 X, G522).
+  (Nova 5, Nova Pro, Nova 3) and HyperX Cloud models, and Logitech's newer headsets (Astro A50 X, G522,
+  and the equalizer of the PRO X 2).
 
 ## Keyboards
 

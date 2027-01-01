@@ -372,10 +372,24 @@ test/manager.test.ts covers it.
 - LogiKeyboard: 0x8040 fn0 [max BE16, steps, caps (bit2 on/off), min BE16], fn1 get, fn2 set BE16, fn3/fn4 on/off;
   0x4521 fn0 mask, fn1 get, fn2 set (0x01 Caps, 0x02 Num, 0x04 Scroll, 0x08 Insert, 0x10 Win).
 - Not done: keyboard RGB (0x8071 needs SetSWControl mode 3 and host-side power management; the keyboard's own
-  lighting is off meanwhile), G-keys (0x8010), Centurion headsets (PRO X 2, A50 X, G522: 0x02xx/0x06xx features).
+  lighting is off meanwhile), G-keys (0x8010), other Centurion headsets (A50 X, G522).
 - Generic PeripheralSession + DeviceSetting list + PeripheralView: drivers describe settings, the page draws them.
 - Photos: logitechg.com category pages list gallery PNGs (G733, PRO X Wireless, G915/TKL/X/X TKL, G515 TKL, PRO X TKL
   Rapid, G815). None found for G535, G435, G935.
+
+### Logitech PRO X 2 LIGHTSPEED: Centurion (2027-01-01)
+Dongle 046d:0af7, interface 3, usage page 0xFFA0, 64-byte reports. Facts from HeadsetControl, checked on a real one.
+- Report: `51 <payload length + 1> <flags> <payload>`; payload = [feature index, fn<<4 | software id, params]. Root (index
+  0) fn0 [feature id BE16] → [index, type, version]; an error comes back as [ff, index, fn/swid, code].
+- The dongle's bridge feature 0x0003 (index 3) talks to the headset: fn0 → [.., .., headsets connected BE16, ..]; fn1
+  [size BE16, 00, headset feature index, fn/swid, params] → an ack, then the answer as an event with software id 0:
+  [3, 10, size BE16, 00, index, fn/swid, data].
+- Headset features, by index: 0000 0001 0101 0100 0104 010a 0108 0604 0602 0636.
+- 0x0104 battery fn0 → [percent, percent, state (1/2 charging)]. 0x0108 fn0 → [minutes], fn1 set (0 = never). 0x0604
+  sidetone fn0 → [mic count, mic id, level 0-100], fn1 [mic id, level].
+- 0x0636 EQ, read only so far: fn0 → `80 18 f4 0c 05 00` (min -12, max +12, 5 bands), fn1 [slot] → [slot, count,
+  (freq BE16, gain, Q) each]: 80/240/750/2200/6600 Hz, Q 2. Writing also needs filter coefficients computed by the host.
+- Hardware check: test/hardware-prox2.test.ts.
 
 ### Razer keyboards (2026-11-24)
 - data/razer-keyboards.json from tools/extract-razer-kbd.py (OpenRazer razerkbd_driver.c): per pid the effect builder

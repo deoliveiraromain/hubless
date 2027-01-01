@@ -188,7 +188,8 @@ export function endpoints(list: HID.Device[] = HID.devices()): { path: string; r
   for (const d of list) {
     // Mice, keyboards and receivers carry HID++ on usage page 0xFF00; Logitech G headset dongles on 0xFF43.
     // Some headsets (G535) answer HID++ on interface 3 under another usage page; Logitech headset ids are 0x0Axx.
-    const headsetIf = d.vendorId === LOGITECH && (d.productId & 0xff00) === 0x0a00 && d.interface === 3
+    // The PRO X 2 (0x0AF7) doesn't speak HID++ at all: see centurion.ts.
+    const headsetIf = d.vendorId === LOGITECH && (d.productId & 0xff00) === 0x0a00 && d.productId !== 0x0af7 && d.interface === 3
     if (d.vendorId !== LOGITECH || (d.usagePage !== 0xff00 && d.usagePage !== 0xff43 && !headsetIf) || !d.path || seen.has(d.path)) continue
     seen.add(d.path)
     // Receivers expose the HID++ channel on interface 2; dj children reuse the receiver's channel.
