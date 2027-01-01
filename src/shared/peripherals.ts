@@ -23,6 +23,7 @@ export const LOGITECH_PERIPHERALS: { name: string; kind: 'headset' | 'keyboard';
   { name: 'G933', kind: 'headset', match: /G933/i },
   { name: 'G633', kind: 'headset', match: /G633/i },
   { name: 'G533', kind: 'headset', match: /G533/i },
+  { name: 'PRO X 2 LIGHTSPEED', kind: 'headset', match: /^PRO\s*X\s*2\s*LIGHTSPEED$/i },
   { name: 'PRO X Wireless', kind: 'headset', match: /PRO\s*X\s*Wireless.*Headset/i }
 ]
 

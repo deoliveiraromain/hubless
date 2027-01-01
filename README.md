@@ -132,6 +132,7 @@ devices stay on the devices.
 | Wooting 60HE | Actuation, rapid trigger, per-key settings, key mapping, Mod-Tap / Snap Tap, lighting | ✅ Tested on hardware |
 | Fractal Design Scape | Battery, EQ, noise cancelling, sidetone, lighting | ✅ Tested on hardware |
 | Logitech G headsets (G733, G535, G435, PRO X Wireless, G935…) | Sidetone, EQ, battery, auto power-off, for whichever the headset offers | 🧪 Should work, tested on a simulated headset |
+| Logitech PRO X 2 LIGHTSPEED headset | Battery, sidetone, auto power-off. Not yet: EQ | ✅ Tested on hardware |
 | Logitech G keyboards (G915, G815, G515, PRO X TKL…) | Backlight brightness, game mode (lock the Windows key, Caps Lock and more), battery. Not yet: lighting effects | 🧪 Should work, tested on a simulated keyboard |
 | 61 Razer keyboards (BlackWidow, Huntsman, Ornata, DeathStalker, Cynosa…) | Lighting (off, one colour, breathing, colour cycle), brightness, game mode | 🧪 Should work, tested on a simulated keyboard |
 | SteelSeries Arctis Nova 7 (all versions), Arctis 7 / Pro, HyperX Cloud Alpha Wireless | Battery, sidetone, auto power-off; EQ on the Nova 7; voice prompts on the Cloud Alpha | 🧪 Should work, tested on a simulated headset |

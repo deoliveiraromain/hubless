@@ -188,8 +188,11 @@ Logitech G headsets and keyboards that speak HID++ 2.0, wired, through a LIGHTSP
 shows what each one offers: **sidetone, equalizer, battery and auto power-off** on headsets (G733, G535, G435, PRO X
 Wireless, G935 and others), **backlight brightness, game mode (lock the Windows key, Caps Lock, Num Lock, Scroll Lock or
 Insert) and battery** on keyboards (G915, G915 TKL, G915 X, G815, G515, PRO X TKL and others). Tested on simulated
-devices, not yet on real ones. Not yet: keyboard lighting effects, G-keys, and newer headsets on Logitech's newer
-protocol (PRO X 2, Astro A50 X, G522).
+devices, not yet on real ones. Not yet: keyboard lighting effects, G-keys, and other headsets on Logitech's newer
+protocol (Astro A50 X, G522).
+
+**PRO X 2 LIGHTSPEED** (`046d:0af7`), on that newer protocol: battery, sidetone and auto power-off, tested on a real one.
+Not yet: its equalizer.
 
 ### Razer keyboards
 

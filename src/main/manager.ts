@@ -20,6 +20,7 @@ import type { PeripheralSession } from './peripheral'
 import { HEADSETS, HidHeadset, NodeHidIo, SimNova7Io, headsetEndpoints } from './headsets/hid-headsets'
 import { ScapeSession, ScapeTransport, scapeEndpoint } from './fractal/scape'
 import { LogitechDevice } from './logitech/device'
+import { CenturionHeadset, centurionEndpoints } from './logitech/centurion'
 import { HidrawTransport, Offline, Timeout, endpoints, type Transport } from './logitech/hidpp'
 import { LogitechSession } from './logitech/session'
 import { LogiHeadset, LogiKeyboard, logitechKind } from './logitech/peripheral'
@@ -44,7 +45,7 @@ type Live =
   /** a Logitech headset or keyboard: shares its receiver's or cable's transport with the mice, like 'logitech' */
   | { kind: 'logiperipheral'; summary: DeviceSummary; path: string; session: LogiHeadset | LogiKeyboard }
   | { kind: 'razerkbd'; summary: DeviceSummary; path: string; session: RazerKeyboard }
-  | { kind: 'hidheadset'; summary: DeviceSummary; path: string; session: HidHeadset }
+  | { kind: 'hidheadset'; summary: DeviceSummary; path: string; session: HidHeadset | CenturionHeadset }
 
 /** Any mouse the mouse pages can edit. */
 export type MouseSession = LogitechSession | EndgameSession | WlSession | RazerSession
@@ -328,6 +329,7 @@ export class DeviceManager extends EventEmitter {
       await this.scanRazer(hid)
       await this.scanRazerKeyboard(hid)
       await this.scanHidHeadsets(hid)
+      await this.scanCenturion(hid)
       // Recognised peripherals that no driver claimed: the vendors above, plus any mouse in the built-in catalog.
       this.unsupported.clear()
       const seen = new Set<string>()
@@ -466,6 +468,25 @@ export class DeviceManager extends EventEmitter {
       try {
         await s.load()
         const summary = this.peripheralSummary(id, s, 'Wireless', ep.spec.vendor)
+        this.live.set(id, { kind: 'hidheadset', summary, path: ep.path, session: s })
+        this.remember(summary)
+      } catch (e) {
+        io.close()
+        if (!offline(e)) this.refused.set(id, `Hubless couldn't read this headset (${(e as Error).message})`)
+      }
+    }
+  }
+
+  private async scanCenturion(list: HID.Device[]) {
+    for (const ep of centurionEndpoints(list)) {
+      if (!canOpen(ep.path) || this.heldPath(ep.path)) continue
+      const id = `logitech-${ep.pid.toString(16).padStart(4, '0')}`
+      if (this.live.has(id) || this.refused.has(id)) continue
+      const io = await NodeHidIo.open(ep.path)
+      const s = new CenturionHeadset(io, ep.name)
+      try {
+        await s.load()
+        const summary = this.peripheralSummary(id, s, 'LIGHTSPEED wireless')
         this.live.set(id, { kind: 'hidheadset', summary, path: ep.path, session: s })
         this.remember(summary)
       } catch (e) {
