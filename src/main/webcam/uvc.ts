@@ -174,7 +174,7 @@ export class SimCamera implements CameraBackend {
     for (const [k, v] of values) {
       const c = cs.find((x) => x.name === k)
       if (!c) throw new Error(`unknown control ${k}`)
-      if (c.inactive) continue // like a real camera: a value its auto switch locks is ignored
+      if (c.inactive) throw new Error(`${k}: Permission denied`) // like a real camera, for a value its auto switch locks
       c.value = Math.max(c.min, Math.min(c.max, v))
       this.writes.push([k, v])
     }
